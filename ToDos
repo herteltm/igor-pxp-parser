@@ -1,1 +1,13 @@
 
+Currently every colaborator can merge into the main branch. If this is not intended, add a protection rune for the main branche: 
+Steps
+Open your repository on GitHub
+Click Settings (top bar of the repo)
+In the left sidebar → click Branches
+Under Branch protection rules → click Add rule (or Add branch protection rule)
+In Branch name pattern → type main
+
+Then enable: 
+- Require pull request reviews before merging
+- Require approvals
+- Restrict who can push to matching branches (set to admins or specific collaborators)
