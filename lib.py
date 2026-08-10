@@ -430,10 +430,10 @@ class WaveProcessor:
 
     def imshow_1d_array(self, array):
         # Display a 1D array as a line plot
-        self.fig = Figure(figsize=(5, 4), dpi=300)
+        self.fig = Figure(figsize=(3, 2), dpi=300)
         self.ax = self.fig.add_subplot(111)
 
-        self.ax.plot(array, aspect='auto')
+        self.ax.plot(array, linewidth=0.2)
         self.ax.set_title("1D Array")
 
         self.ax.set_xlabel("Index")
