@@ -3,6 +3,7 @@ from tkinter import ttk
 from tkinter import filedialog
 
 from igor2 import binarywave, packed
+import numpy as np
 import matplotlib
 matplotlib.use('TkAgg')
 from matplotlib.figure import Figure
@@ -86,7 +87,7 @@ class maingui:
         self.waveframe.grid_rowconfigure(2, weight=1)
         self.waveframe.grid_columnconfigure(0, weight=1)
 
-        self.wave_overview_frame = ttk.LabelFrame(self.waveframe, text='Wave overview', padding=(8, 6))
+        self.wave_overview_frame = ttk.LabelFrame(self.waveframe, text='Wave overview', padding=(8, 6), height=150)
         self.wave_overview_frame.grid(row=0, column=0, padx=6, pady=(6, 4), sticky='ew')
         self.wave_overview_frame.grid_columnconfigure(0, weight=1)
 
@@ -100,12 +101,16 @@ class maingui:
         self.export_button = ttk.Button(self.wave_overview_header, text='Export wave Data', command=self.export_wave_data)
         self.export_button.grid(row=0, column=1, padx=(8, 0), pady=(0, 4), sticky='e')
 
+        # give add a scrollbar if the wave summary text is too long to fit in the label
+        self.wave_summary_scrollbar = ttk.Scrollbar(self.wave_overview_frame, orient='vertical')
+        self.wave_summary_scrollbar.grid(row=1, column=1, sticky='ns', padx=(0, 4), pady=(0, 4))
+
         self.wave_summary_label = ttk.Label(
             self.wave_overview_frame,
             text='Wave data will be displayed here',
             justify='left',
             anchor='w',
-            wraplength=640,
+            wraplength=680,
         )
         self.wave_summary_label.grid(row=1, column=0, sticky='ew')
 
@@ -117,15 +122,15 @@ class maingui:
         self.wave_plot_frame.grid_rowconfigure(0, weight=1)
         self.wave_plot_frame.grid_columnconfigure(0, weight=1)
 
-        self.wave_plot_placeholder = ttk.Label(
-            self.wave_plot_frame,
-            text='Matplotlib plot area will be added in a future commit',
-            justify='center',
-            anchor='center',
-        )
-        self.wave_plot_placeholder.grid(row=0, column=0, sticky='nsew')
+        #self.wave_plot_placeholder = ttk.Label(
+        #    self.wave_plot_frame,
+        #    text='Matplotlib plot area will be added in a future commit',
+        #    justify='center',
+        #    anchor='center',
+        #)
+        #self.wave_plot_placeholder.grid(row=0, column=0, sticky='nsew')
 
-        self.show_wave_placeholder('Select a wave to view its summary')
+        #self.show_wave_placeholder('Select a wave to view its summary')
 
     def browse_file(self):
         filename = filedialog.askopenfilename(filetypes=[('PXP files', '*.pxp')])
@@ -248,17 +253,46 @@ class maingui:
             summary = [f'{path}', f'items: {len(payload)}']
             preview_items = [str(item) for item in payload[:6]]
             if preview_items:
-                summary.append('preview: ' + ', '.join(preview_items))
+                # performance update: only display the first 200 Items in the preview to avoid freezing the UI for large lists
+                summary.append('preview: ' + ', '.join(preview_items[:200])) 
             return '\n'.join(summary)
 
         if isinstance(payload, (bytes, bytearray)):
             return f'{path}\ntext: {payload.decode(errors="replace")[:200]}'
 
         return f'{path}\nvalue: {payload}'
+        ''' old version:
+        def _set_wave_summary(self, text):
+            if hasattr(self, 'wave_summary_label'): 
 
+                self.wave_summary_label.configure(text=text,
+                    #wraplength=320# permit the label to wrap text at 320 pixels in 
+                )
+                self.wave_overview_frame.grid_propagate(False)
+                self.wave_overview_frame.configure(height=150)
+                # update the scrollbar, so that it reflects the new content size
+                self.wave_summary_scrollbar.update_idletasks()
+        '''
     def _set_wave_summary(self, text):
         if hasattr(self, 'wave_summary_label'):
             self.wave_summary_label.configure(text=text)
+
+            self.wave_overview_frame.configure(height=150)
+            self.wave_overview_frame.grid_propagate(False)
+
+            self.wave_overview_frame.update_idletasks()
+
+            # Actual requested height of the label
+            label_height = self.wave_summary_label.winfo_reqheight()
+
+            # Visible height
+            visible_height = 250
+
+            if label_height > visible_height:
+                fraction_visible = visible_height / label_height
+                self.wave_summary_scrollbar.set(0, fraction_visible)
+            else:
+                self.wave_summary_scrollbar.set(0, 1)
 
     def _set_plot_placeholder(self, text):
         if hasattr(self, 'wave_plot_placeholder'):
@@ -309,17 +343,24 @@ class maingui:
         value = self._coerce_display_value(value)
         summary = self._brief_wave_summary(value, self.current_wave_label)
         self._set_wave_summary(summary)
-        self._set_plot_placeholder('Matplotlib plot area will be added in a future commit')
+        #self._set_plot_placeholder('Matplotlib plot area will be added in a future commit')
+        # remove the show_save_placehold
         self.preview_wave(value)
+        #print(value)
     
-    def preview_wave(self, value):
+    def preview_wave(self, value, summary=None):
         #if isinstance(value, binarywave.BinaryWave):
-        #    processor = WaveProcessor(self.wave_plot_frame)
-        #    processor.display_wave(value)
-        #else:
-        #    self._set_plot_placeholder('Matplotlib plot area will be added in a future commit')
+        try:
+            processor = WaveProcessor(self.wave_plot_frame)
+            processor.display_wave(value)
+            #if summary is not None:
+            #    summary2floatarray = np.array([float(x) for x in summary.split()])
+            #    processor = WaveProcessor(summary2floatarray)#self.wave_plot_frame)
+            #    processor.display_wave(summary2floatarray)
+        except Exception as e:
+            self._set_plot_placeholder(f'Matplotlib plot area will be added in a future commit\nError displaying wave: {e}')
         pass
-        # we will add the preveiw plot logic later here
+        # we will add the preview plot logic later here
     
 
     
@@ -353,7 +394,21 @@ class WaveProcessor:
             print('Not a binarywave:', wave)
 
     def display_wave(self, wave):
-        if isinstance(wave, binarywave.BinaryWave):
+        if isinstance(wave, list) or isinstance(wave, tuple):
+            if len(wave) == 0:
+                print('Empty wave:', wave)
+            # check if the wave is 1D
+            wave = np.array(wave)
+            if wave.ndim == 1:
+                self.imshow_1d_array(wave)
+            # check if the wave is 2D
+            elif wave.ndim == 2:
+                self.imshow_2d_array(wave)
+            elif wave.ndim == 3:
+                self.imshow_3d_array(wave)
+            else:
+                print('Wave with rank > 3:', wave)
+        elif isinstance(wave, binarywave.BinaryWave):
             if wave.rank == 0:
                 self.display_0d_wave(wave)
             elif wave.rank == 1:
@@ -366,6 +421,55 @@ class WaveProcessor:
                 print('Wave with rank > 3:', wave)
         else:
             print('Not a binarywave:', wave)
+
+    def imshow_0d_array(self, array):
+        # Display a 0D array as a single value in a label
+        value = array.item() if hasattr(array, 'item') else array
+        self.label = ttk.Label(self.root, text='0D array value: {}'.format(value))
+        self.label.grid(row=3, column=0, padx=5, pady=5)
+
+    def imshow_1d_array(self, array):
+        # Display a 1D array as a line plot
+        self.fig = Figure(figsize=(5, 4), dpi=300)
+        self.ax = self.fig.add_subplot(111)
+
+        self.ax.plot(array, aspect='auto')
+        self.ax.set_title("1D Array")
+
+        self.ax.set_xlabel("Index")
+        self.ax.set_ylabel("Value")
+
+        canvas = FigureCanvasTkAgg(self.fig, master=self.root)
+        canvas.draw()
+
+        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
+
+    def imshow_2d_array(self, array):
+        # Display a 2D array as an image
+        self.fig = Figure(figsize=(3, 2), dpi=300)
+        self.ax = self.fig.add_subplot(111)
+
+        self.ax.imshow(array, aspect='auto')
+        self.ax.set_title("2D Array")
+        
+        canvas = FigureCanvasTkAgg(self.fig, master=self.root)
+        canvas.draw()
+
+        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
+
+    def imshow_3d_array(self, array, slice_index=0):
+        # Display a 3D array as an image of a specific slice
+        self.fig = Figure(figsize=(5, 4), dpi=300)
+        self.ax = self.fig.add_subplot(111)
+
+        # Display the slice_index of the 3D array
+        self.ax.imshow(array[slice_index], aspect='auto')
+        self.ax.set_title("3D Array - Slice {}".format(slice_index))
+        
+        canvas = FigureCanvasTkAgg(self.fig, master=self.root)
+        canvas.draw()
+
+        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
 
     def display_0d_wave(self, wave):
         value = wave.data[0]
