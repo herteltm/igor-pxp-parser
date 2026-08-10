@@ -313,11 +313,13 @@ class maingui:
         self.preview_wave(value)
     
     def preview_wave(self, value):
-        if isinstance(value, binarywave.BinaryWave):
-            processor = WaveProcessor(self.wave_plot_frame)
-            processor.display_wave(value)
-        else:
-            self._set_plot_placeholder('Matplotlib plot area will be added in a future commit')
+        #if isinstance(value, binarywave.BinaryWave):
+        #    processor = WaveProcessor(self.wave_plot_frame)
+        #    processor.display_wave(value)
+        #else:
+        #    self._set_plot_placeholder('Matplotlib plot area will be added in a future commit')
+        pass
+        # we will add the preveiw plot logic later here
     
 
     
