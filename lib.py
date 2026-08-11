@@ -7,7 +7,7 @@ import numpy as np
 import matplotlib
 matplotlib.use('TkAgg')
 from matplotlib.figure import Figure
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 
 class maingui:
     def __init__(self, root):
@@ -261,18 +261,7 @@ class maingui:
             return f'{path}\ntext: {payload.decode(errors="replace")[:200]}'
 
         return f'{path}\nvalue: {payload}'
-        ''' old version:
-        def _set_wave_summary(self, text):
-            if hasattr(self, 'wave_summary_label'): 
-
-                self.wave_summary_label.configure(text=text,
-                    #wraplength=320# permit the label to wrap text at 320 pixels in 
-                )
-                self.wave_overview_frame.grid_propagate(False)
-                self.wave_overview_frame.configure(height=150)
-                # update the scrollbar, so that it reflects the new content size
-                self.wave_summary_scrollbar.update_idletasks()
-        '''
+        
     def _set_wave_summary(self, text):
         if hasattr(self, 'wave_summary_label'):
             self.wave_summary_label.configure(text=text)
@@ -409,6 +398,8 @@ class WaveProcessor:
             else:
                 print('Wave with rank > 3:', wave)
         elif isinstance(wave, binarywave.BinaryWave):
+            print('BinaryWave detected:', wave)
+            '''
             if wave.rank == 0:
                 self.display_0d_wave(wave)
             elif wave.rank == 1:
@@ -418,7 +409,7 @@ class WaveProcessor:
             elif wave.rank == 3:
                 self.display_3d_wave(wave)
             else:
-                print('Wave with rank > 3:', wave)
+                print('Wave with rank > 3:', wave)'''
         else:
             print('Not a binarywave:', wave)
 
@@ -485,7 +476,7 @@ class WaveProcessor:
             del self.fig
         if hasattr(self, 'ax'):
             del self.ax
-        self.fig = Figure(figsize=(5, 4), dpi=100)
+        self.fig = Figure(dpi=100)#figsize=(5, 4), dpi=100)
         self.ax = self.fig.add_subplot(111)
 
         self.ax.plot(wave.data)
@@ -509,7 +500,7 @@ class WaveProcessor:
             del self.fig
         if hasattr(self, 'ax'):
             del self.ax
-        self.fig = Figure(figsize=(5, 4), dpi=100)
+        self.fig = Figure(dpi=100)#figsize=(5, 4), dpi=100)
         self.ax = self.fig.add_subplot(111)
 
         self.ax.imshow(wave.data, aspect='auto')
@@ -573,7 +564,6 @@ class igor8loader:
         print('Loading pxp file:', wavename)
         return packed.load(wavename)
 
-
 class igor9loader:
     def __init__(self, root):
         self.root = root
@@ -581,7 +571,6 @@ class igor9loader:
     def load_pxp_file(self, wavename):
         print('Loading pxp file:', wavename)
         return packed.load(wavename)
-
 
 class PXPtreeviewer:
     def __init__(self, root, data, on_select=None):
