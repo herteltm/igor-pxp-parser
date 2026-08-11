@@ -377,6 +377,7 @@ class maingui:
 class WaveProcessor:
     def __init__(self, root):
         self.root = root
+        self.build_wave_plot()
 
     def process_wave(self, wave):
         if isinstance(wave, binarywave.BinaryWave):
@@ -487,6 +488,24 @@ class WaveProcessor:
 
         widget.bind('<Configure>', on_resize)
 
+    def build_wave_plot(self):
+        # Call this ONCE, e.g. in __init__, not every time you have new data
+        self.fig = Figure(dpi=100)
+        self.ax = self.fig.add_subplot(111)
+
+        self.canvas = FigureCanvasTkAgg(self.fig, master=self.root)
+        self.widget = self.canvas.get_tk_widget()
+        self.widget.grid(row=0, column=0, sticky='nsew')
+
+        self.widget.bind('<Configure>', self._on_wave_resize)
+
+    def _on_wave_resize(self, event):
+        if event.width < 10 or event.height < 10:
+            return
+        w, h = event.width / self.fig.dpi, event.height / self.fig.dpi
+        self.fig.set_size_inches(w, h, forward=True)  # forward=True resizes the Tk widget too
+        self.canvas.draw_idle()
+
     def display_0d_wave(self, wave):
         value = wave.data[0]
         self.label = ttk.Label(self.root, text='0D wave value: {}'.format(value))
@@ -517,24 +536,11 @@ class WaveProcessor:
 
 
     def display_2d_wave_plot(self, wave, root):
-        # clean up any previous widgets in the waveframe
-        for widget in self.waveframe.winfo_children():
-            widget.destroy()
-        # clear previous self.fig and self.ax if they exist
-        if hasattr(self, 'fig'):
-            del self.fig
-        if hasattr(self, 'ax'):
-            del self.ax
-        self.fig = Figure(figsize=(5, 4), dpi=100)
-        self.ax = self.fig.add_subplot(111)
-
-        self.ax.imshow(wave.data, aspect='auto')
-        self.ax.set_title("2D Wave")
-        
-        canvas = FigureCanvasTkAgg(self.fig, master=root)
-        canvas.draw()
-
-        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
+        # Call this whenever you have new data — reuses the same figure/canvas
+        self.ax.clear()
+        self.ax.imshow(wave, aspect='auto')
+        self.ax.set_title("2D Array")
+        self.canvas.draw_idle()
 
     def display_3d_wave(self, wave, root, slice_index=0):
         # clean up any previous widgets in the waveframe
