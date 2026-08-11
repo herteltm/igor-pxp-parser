@@ -428,48 +428,63 @@ class WaveProcessor:
         self.label = ttk.Label(self.root, text='0D array value: {}'.format(value))
         self.label.grid(row=3, column=0, padx=5, pady=5)
 
+    # adjusted the imshow_1d_array to use the wave_plot_frame (root) as the master for the canvas, and added a resize event handler to adjust the figure size when the frame is resized.
     def imshow_1d_array(self, array):
         # Display a 1D array as a line plot
-        self.fig = Figure(figsize=(3, 2), dpi=300)
+        self.fig = Figure(figsize=(4, 3), dpi=100)
         self.ax = self.fig.add_subplot(111)
-
-        self.ax.plot(array, linewidth=0.2)
+        self.ax.plot(array)
         self.ax.set_title("1D Array")
 
-        self.ax.set_xlabel("Index")
-        self.ax.set_ylabel("Value")
-
         canvas = FigureCanvasTkAgg(self.fig, master=self.root)
         canvas.draw()
+        widget = canvas.get_tk_widget()
+        widget.grid(row=0, column=0, sticky='nsew')
 
-        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
+        def on_resize(event):
+            w, h = event.width / self.fig.dpi, event.height / self.fig.dpi
+            self.fig.set_size_inches(w, h)
+            canvas.draw()
 
+        widget.bind('<Configure>', on_resize)
+
+    # adjusted the imshow_2d_array to use the wave_plot_frame (root) as the master for the canvas, and added a resize event handler to adjust the figure size when the frame is resized.
     def imshow_2d_array(self, array):
-        # Display a 2D array as an image
-        self.fig = Figure(figsize=(3, 2), dpi=300)
+        self.fig = Figure(figsize=(4, 3), dpi=100)
         self.ax = self.fig.add_subplot(111)
-
         self.ax.imshow(array, aspect='auto')
         self.ax.set_title("2D Array")
-        
+
         canvas = FigureCanvasTkAgg(self.fig, master=self.root)
         canvas.draw()
+        widget = canvas.get_tk_widget()
+        widget.grid(row=0, column=0, sticky='nsew')
 
-        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
+        def on_resize(event):
+            w, h = event.width / self.fig.dpi, event.height / self.fig.dpi
+            self.fig.set_size_inches(w, h)
+            canvas.draw()
 
+        widget.bind('<Configure>', on_resize)
+
+    # adjusted the imshow_3d_array to use the wave_plot_frame (root) as the master for the canvas, and added a resize event handler to adjust the figure size when the frame is resized. It also allows displaying a specific slice of the 3D array.
     def imshow_3d_array(self, array, slice_index=0):
-        # Display a 3D array as an image of a specific slice
-        self.fig = Figure(figsize=(5, 4), dpi=300)
+        self.fig = Figure(figsize=(4, 3), dpi=100)
         self.ax = self.fig.add_subplot(111)
-
-        # Display the slice_index of the 3D array
         self.ax.imshow(array[slice_index], aspect='auto')
         self.ax.set_title("3D Array - Slice {}".format(slice_index))
-        
+
         canvas = FigureCanvasTkAgg(self.fig, master=self.root)
         canvas.draw()
+        widget = canvas.get_tk_widget()
+        widget.grid(row=0, column=0, sticky='nsew')
 
-        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
+        def on_resize(event):
+            w, h = event.width / self.fig.dpi, event.height / self.fig.dpi
+            self.fig.set_size_inches(w, h)
+            canvas.draw()
+
+        widget.bind('<Configure>', on_resize)
 
     def display_0d_wave(self, wave):
         value = wave.data[0]
