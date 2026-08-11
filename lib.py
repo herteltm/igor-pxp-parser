@@ -457,11 +457,12 @@ class WaveProcessor:
 
         canvas = FigureCanvasTkAgg(self.fig, master=self.root)
         canvas.draw()
+
         widget = canvas.get_tk_widget()
         widget.grid(row=0, column=0, sticky='nsew')
 
         def on_resize(event):
-            w, h = event.width / self.fig.dpi, event.height / self.fig.dpi
+            w, h = max(event.width / self.fig.dpi, 1), max(event.height / self.fig.dpi, 1)
             self.fig.set_size_inches(w, h)
             canvas.draw()
 
