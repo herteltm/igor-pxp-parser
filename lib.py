@@ -7,7 +7,7 @@ import numpy as np
 import matplotlib
 matplotlib.use('TkAgg')
 from matplotlib.figure import Figure
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 class maingui:
     def __init__(self, root):
@@ -121,16 +121,6 @@ class maingui:
         self.wave_plot_frame.grid(row=2, column=0, padx=6, pady=(0, 6), sticky='nsew')
         self.wave_plot_frame.grid_rowconfigure(0, weight=1)
         self.wave_plot_frame.grid_columnconfigure(0, weight=1)
-
-        #self.wave_plot_placeholder = ttk.Label(
-        #    self.wave_plot_frame,
-        #    text='Matplotlib plot area will be added in a future commit',
-        #    justify='center',
-        #    anchor='center',
-        #)
-        #self.wave_plot_placeholder.grid(row=0, column=0, sticky='nsew')
-
-        #self.show_wave_placeholder('Select a wave to view its summary')
 
     def browse_file(self):
         filename = filedialog.askopenfilename(filetypes=[('PXP files', '*.pxp')])
@@ -283,10 +273,6 @@ class maingui:
             else:
                 self.wave_summary_scrollbar.set(0, 1)
 
-    def _set_plot_placeholder(self, text):
-        if hasattr(self, 'wave_plot_placeholder'):
-            self.wave_plot_placeholder.configure(text=text)
-
     def export_wave_data(self):
         if self.current_wave_payload is None:
             return
@@ -308,7 +294,6 @@ class maingui:
         self.current_wave_payload = None
         self.current_wave_label = text
         self._set_wave_summary(text)
-        self._set_plot_placeholder('Matplotlib plot area will be added in a future commit')
         if hasattr(self, 'export_button'):
             self.export_button.configure(state='disabled')
 
@@ -326,13 +311,11 @@ class maingui:
 
         if isinstance(node, dict) and value is node:
             self._set_wave_summary('No wave data found on this node')
-            self._set_plot_placeholder('Matplotlib plot area will be added in a future commit')
             return
 
         value = self._coerce_display_value(value)
         summary = self._brief_wave_summary(value, self.current_wave_label)
         self._set_wave_summary(summary)
-        #self._set_plot_placeholder('Matplotlib plot area will be added in a future commit')
         # remove the show_save_placehold
         self.preview_wave(value)
         #print(value)
@@ -347,11 +330,8 @@ class maingui:
             #    processor = WaveProcessor(summary2floatarray)#self.wave_plot_frame)
             #    processor.display_wave(summary2floatarray)
         except Exception as e:
-            self._set_plot_placeholder(f'Matplotlib plot area will be added in a future commit\nError displaying wave: {e}')
-        pass
+            print('preview_wave called with value:', value)
         # we will add the preview plot logic later here
-    
-
     
     # this function is used to coerce the value into a displayable format, especially for complex data structures and to plot 'wData' or 'data' attributes of the wave. It handles various data types and ensures that the value is suitable for display in the GUI.
     def _coerce_display_value(self, value):
