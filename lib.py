@@ -9,6 +9,7 @@ matplotlib.use('TkAgg')
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
+
 class maingui:
     def __init__(self, root):
         self.root = root
@@ -82,14 +83,17 @@ class maingui:
         self.treeviewer = PXPtreeviewer(self.pxptreeframe, None, on_select=self.display_wave_data)
         self.treeviewer.build_empty_tree()
 
-        self.waveframe.grid_rowconfigure(0, weight=0)
-        self.waveframe.grid_rowconfigure(1, weight=0)
-        self.waveframe.grid_rowconfigure(2, weight=1)
+        # --- Wave overview / Wave plot: draggable vertical pane ---
+        self.waveframe.grid_rowconfigure(0, weight=1)
         self.waveframe.grid_columnconfigure(0, weight=1)
 
-        self.wave_overview_frame = ttk.LabelFrame(self.waveframe, text='Wave overview', padding=(8, 6), height=150)
-        self.wave_overview_frame.grid(row=0, column=0, padx=6, pady=(6, 4), sticky='ew')
+        self.wave_vpane = ttk.Panedwindow(self.waveframe, orient='vertical')
+        self.wave_vpane.grid(row=0, column=0, padx=6, pady=6, sticky='nsew')
+
+        # -- Wave overview pane --
+        self.wave_overview_frame = ttk.LabelFrame(self.wave_vpane, text='Wave overview', padding=(8, 6))
         self.wave_overview_frame.grid_columnconfigure(0, weight=1)
+        self.wave_overview_frame.grid_rowconfigure(1, weight=1)
 
         self.wave_overview_header = ttk.Frame(self.wave_overview_frame)
         self.wave_overview_header.grid(row=0, column=0, sticky='ew')
@@ -101,7 +105,7 @@ class maingui:
         self.export_button = ttk.Button(self.wave_overview_header, text='Export wave Data', command=self.export_wave_data)
         self.export_button.grid(row=0, column=1, padx=(8, 0), pady=(0, 4), sticky='e')
 
-        # give add a scrollbar if the wave summary text is too long to fit in the label
+        # scrollbar for when the wave summary text is too long to fit
         self.wave_summary_scrollbar = ttk.Scrollbar(self.wave_overview_frame, orient='vertical')
         self.wave_summary_scrollbar.grid(row=1, column=1, sticky='ns', padx=(0, 4), pady=(0, 4))
 
@@ -109,18 +113,26 @@ class maingui:
             self.wave_overview_frame,
             text='Wave data will be displayed here',
             justify='left',
-            anchor='w',
+            anchor='nw',
             wraplength=680,
         )
-        self.wave_summary_label.grid(row=1, column=0, sticky='ew')
+        self.wave_summary_label.grid(row=1, column=0, sticky='nsew')
+        # keep wraplength in sync with the actual pane width so text reflows nicely
+        self.wave_summary_label.bind('<Configure>', self._on_wave_summary_configure)
 
-        self.wave_splitter = ttk.Separator(self.waveframe, orient='horizontal')
-        self.wave_splitter.grid(row=1, column=0, padx=6, pady=(2, 4), sticky='ew')
-
-        self.wave_plot_frame = ttk.LabelFrame(self.waveframe, text='Wave plot', padding=(8, 6))
-        self.wave_plot_frame.grid(row=2, column=0, padx=6, pady=(0, 6), sticky='nsew')
+        # -- Wave plot pane --
+        self.wave_plot_frame = ttk.LabelFrame(self.wave_vpane, text='Wave plot', padding=(8, 6))
         self.wave_plot_frame.grid_rowconfigure(0, weight=1)
         self.wave_plot_frame.grid_columnconfigure(0, weight=1)
+
+        # initial split: overview gets less space, plot gets more; user can drag freely afterwards
+        self.wave_vpane.add(self.wave_overview_frame, weight=1)
+        self.wave_vpane.add(self.wave_plot_frame, weight=3)
+
+    def _on_wave_summary_configure(self, event):
+        # keep the label wrapping to the current width of its pane instead of a fixed 680px
+        new_wraplength = max(event.width - 10, 50)
+        self.wave_summary_label.configure(wraplength=new_wraplength)
 
     def browse_file(self):
         filename = filedialog.askopenfilename(filetypes=[('PXP files', '*.pxp')])
@@ -247,35 +259,31 @@ class maingui:
             summary = [f'{path}', f'items: {len(payload)}']
             preview_items = [str(item) for item in payload[:6]]
             if preview_items:
-                # performance update: only display the first 200 Items in the preview to avoid freezing the UI for large lists
-                summary.append('preview: ' + ', '.join(preview_items[:200])) 
+                # performance: only show first 200 items in the preview to avoid freezing the UI for large lists
+                summary.append('preview: ' + ', '.join(preview_items[:200]))
             return '\n'.join(summary)
 
         if isinstance(payload, (bytes, bytearray)):
             return f'{path}\ntext: {payload.decode(errors="replace")[:200]}'
 
         return f'{path}\nvalue: {payload}'
-        
+
     def _set_wave_summary(self, text):
-        if hasattr(self, 'wave_summary_label'):
-            self.wave_summary_label.configure(text=text)
+        if not hasattr(self, 'wave_summary_label'):
+            return
+        self.wave_summary_label.configure(text=text)
+        self.wave_overview_frame.update_idletasks()
 
-            self.wave_overview_frame.configure(height=150)
-            self.wave_overview_frame.grid_propagate(False)
+        # size the scrollbar thumb relative to how tall the text actually is
+        # vs. the space currently given to it by the pane (no more forced height)
+        label_height = self.wave_summary_label.winfo_reqheight()
+        visible_height = max(self.wave_summary_label.winfo_height(), 1)
 
-            self.wave_overview_frame.update_idletasks()
-
-            # Actual requested height of the label
-            label_height = self.wave_summary_label.winfo_reqheight()
-
-            # Visible height
-            visible_height = 250
-
-            if label_height > visible_height:
-                fraction_visible = visible_height / label_height
-                self.wave_summary_scrollbar.set(0, fraction_visible)
-            else:
-                self.wave_summary_scrollbar.set(0, 1)
+        if label_height > visible_height:
+            fraction_visible = visible_height / label_height
+            self.wave_summary_scrollbar.set(0, fraction_visible)
+        else:
+            self.wave_summary_scrollbar.set(0, 1)
 
     def export_wave_data(self):
         if self.current_wave_payload is None:
@@ -320,24 +328,18 @@ class maingui:
         value = self._coerce_display_value(value)
         summary = self._brief_wave_summary(value, self.current_wave_label)
         self._set_wave_summary(summary)
-        # remove the show_save_placehold
         self.preview_wave(value)
-        #print(value)
-    
+
     def preview_wave(self, value, summary=None):
-        #if isinstance(value, binarywave.BinaryWave):
         try:
-            processor = WaveProcessor(self.wave_plot_frame)
-            processor.display_wave(value)
-            #if summary is not None:
-            #    summary2floatarray = np.array([float(x) for x in summary.split()])
-            #    processor = WaveProcessor(summary2floatarray)#self.wave_plot_frame)
-            #    processor.display_wave(summary2floatarray)
+            # keep a single WaveProcessor instance alive on the frame instead of
+            # creating a new one (and a new stacked canvas) on every selection
+            if not hasattr(self, 'wave_processor') or self.wave_processor.root is not self.wave_plot_frame:
+                self.wave_processor = WaveProcessor(self.wave_plot_frame)
+            self.wave_processor.display_wave(value)
         except Exception as e:
-            print('preview_wave called with value:', value)
-        # we will add the preview plot logic later here
-    
-    # this function is used to coerce the value into a displayable format, especially for complex data structures and to plot 'wData' or 'data' attributes of the wave. It handles various data types and ensures that the value is suitable for display in the GUI.
+            print('preview_wave called with value:', value, '-> error:', e)
+
     def _coerce_display_value(self, value):
         if isinstance(value, dict):
             for key in ('wData', b'wData', 'data', b'data'):
@@ -347,9 +349,90 @@ class maingui:
         else:
             return value
 
+
 class WaveProcessor:
+    """
+    Renders 0D/1D/2D/3D wave data into `root` (a tk container, e.g. wave_plot_frame).
+    Reuses a single Figure/canvas and redraws it (instead of stacking new canvases),
+    and resizes the figure smoothly whenever the container is resized (e.g. by
+    dragging the overview/plot pane sash).
+    """
+
     def __init__(self, root):
         self.root = root
+        self.fig = None
+        self.ax = None
+        self.canvas = None
+        self._resize_job = None
+        self._last_size = None  # (width_px, height_px) already rendered at
+
+        self.root.grid_rowconfigure(0, weight=1)
+        self.root.grid_columnconfigure(0, weight=1)
+
+    def _clear_root(self):
+        for widget in self.root.winfo_children():
+            widget.destroy()
+        self.fig = None
+        self.ax = None
+        self.canvas = None
+        self._last_size = None
+        if self._resize_job is not None:
+            self.root.after_cancel(self._resize_job)
+            self._resize_job = None
+
+    def _current_container_size(self):
+        # the container (wave_plot_frame) is already realized/visible by the
+        # time a wave is selected, so we can size the figure correctly up
+        # front instead of drawing at matplotlib's default size and then
+        # snapping to the real size a moment later
+        self.root.update_idletasks()
+        width = self.root.winfo_width()
+        height = self.root.winfo_height()
+        # fall back to a sane default if the container hasn't been mapped yet
+        if width <= 1 or height <= 1:
+            width, height = 640, 480
+        return width, height
+
+    def _ensure_canvas(self):
+        if self.canvas is not None:
+            return
+        width, height = self._current_container_size()
+        dpi = 100
+        w_in = max(width / dpi, 0.1)
+        h_in = max(height / dpi, 0.1)
+
+        self.fig = Figure(figsize=(w_in, h_in), dpi=dpi)
+        self.ax = self.fig.add_subplot(111)
+        self.canvas = FigureCanvasTkAgg(self.fig, master=self.root)
+        widget = self.canvas.get_tk_widget()
+        widget.grid(row=0, column=0, sticky='nsew')
+        widget.bind('<Configure>', self._on_resize)
+        self._last_size = (width, height)
+
+    def _on_resize(self, event):
+        # debounce: rapid <Configure> events fire continuously while the
+        # sash is being dragged, so only redraw ~60ms after it settles
+        if self._resize_job is not None:
+            self.root.after_cancel(self._resize_job)
+        self._resize_job = self.root.after(60, lambda: self._apply_resize(event.width, event.height))
+
+    def _apply_resize(self, width, height):
+        self._resize_job = None
+        if self.fig is None or width <= 1 or height <= 1:
+            return
+        # the initial <Configure> fired right after gridding the canvas often
+        # reports the same size we already sized the figure for (or a
+        # sub-pixel-rounding difference) -- skip the redundant redraw so the
+        # plot doesn't visibly "snap" a second time right after appearing
+        if self._last_size == (width, height):
+            return
+        self._last_size = (width, height)
+
+        w_in = max(width / self.fig.dpi, 0.1)
+        h_in = max(height / self.fig.dpi, 0.1)
+        self.fig.set_size_inches(w_in, h_in, forward=True)
+        self.fig.tight_layout()
+        self.canvas.draw_idle()
 
     def process_wave(self, wave):
         if isinstance(wave, binarywave.BinaryWave):
@@ -367,177 +450,57 @@ class WaveProcessor:
             print('Not a binarywave:', wave)
 
     def display_wave(self, wave):
-        if isinstance(wave, list) or isinstance(wave, tuple):
+        if isinstance(wave, (list, tuple)):
             if len(wave) == 0:
                 print('Empty wave:', wave)
-            # check if the wave is 1D
-            wave = np.array(wave)
-            if wave.ndim == 1:
-                self.imshow_1d_array(wave)
-            # check if the wave is 2D
-            elif wave.ndim == 2:
-                self.imshow_2d_array(wave)
-            elif wave.ndim == 3:
-                self.imshow_3d_array(wave)
+                return
+            array = np.array(wave)
+            if array.ndim == 0:
+                self.imshow_0d_array(array)
+            elif array.ndim == 1:
+                self.imshow_1d_array(array)
+            elif array.ndim == 2:
+                self.imshow_2d_array(array)
+            elif array.ndim == 3:
+                self.imshow_3d_array(array)
             else:
                 print('Wave with rank > 3:', wave)
         elif isinstance(wave, binarywave.BinaryWave):
             print('BinaryWave detected:', wave)
-            '''
-            if wave.rank == 0:
-                self.display_0d_wave(wave)
-            elif wave.rank == 1:
-                self.display_1d_wave(wave)
-            elif wave.rank == 2:
-                self.display_2d_wave(wave)
-            elif wave.rank == 3:
-                self.display_3d_wave(wave)
-            else:
-                print('Wave with rank > 3:', wave)'''
         else:
             print('Not a binarywave:', wave)
 
     def imshow_0d_array(self, array):
-        # Display a 0D array as a single value in a label
+        self._clear_root()
         value = array.item() if hasattr(array, 'item') else array
-        self.label = ttk.Label(self.root, text='0D array value: {}'.format(value))
-        self.label.grid(row=3, column=0, padx=5, pady=5)
+        label = ttk.Label(self.root, text='0D array value: {}'.format(value))
+        label.grid(row=0, column=0, padx=5, pady=5, sticky='nw')
 
     def imshow_1d_array(self, array):
-        # Display a 1D array as a line plot
-        self.fig = Figure(figsize=(3, 2), dpi=300)
-        self.ax = self.fig.add_subplot(111)
-
-        self.ax.plot(array, linewidth=0.2)
-        self.ax.set_title("1D Array")
-
-        self.ax.set_xlabel("Index")
-        self.ax.set_ylabel("Value")
-
-        canvas = FigureCanvasTkAgg(self.fig, master=self.root)
-        canvas.draw()
-
-        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
+        self._clear_root()
+        self._ensure_canvas()
+        self.ax.plot(array, linewidth=0.8)
+        self.ax.set_title('1D Array')
+        self.ax.set_xlabel('Index')
+        self.ax.set_ylabel('Value')
+        self.fig.tight_layout()
+        self.canvas.draw()
 
     def imshow_2d_array(self, array):
-        # Display a 2D array as an image
-        self.fig = Figure(figsize=(3, 2), dpi=300)
-        self.ax = self.fig.add_subplot(111)
-
+        self._clear_root()
+        self._ensure_canvas()
         self.ax.imshow(array, aspect='auto')
-        self.ax.set_title("2D Array")
-        
-        canvas = FigureCanvasTkAgg(self.fig, master=self.root)
-        canvas.draw()
-
-        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
+        self.ax.set_title('2D Array')
+        self.fig.tight_layout()
+        self.canvas.draw()
 
     def imshow_3d_array(self, array, slice_index=0):
-        # Display a 3D array as an image of a specific slice
-        self.fig = Figure(figsize=(5, 4), dpi=300)
-        self.ax = self.fig.add_subplot(111)
-
-        # Display the slice_index of the 3D array
+        self._clear_root()
+        self._ensure_canvas()
         self.ax.imshow(array[slice_index], aspect='auto')
-        self.ax.set_title("3D Array - Slice {}".format(slice_index))
-        
-        canvas = FigureCanvasTkAgg(self.fig, master=self.root)
-        canvas.draw()
-
-        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
-
-    def display_0d_wave(self, wave):
-        value = wave.data[0]
-        self.label = ttk.Label(self.root, text='0D wave value: {}'.format(value))
-        self.label.grid(row=3, column=0, padx=5, pady=5)
-
-    def display_1d_wave(self, wave, root):
-        # clean up any previous widgets in the waveframe
-        for widget in self.waveframe.winfo_children():
-            widget.destroy()
-        # clear previous self.fig and self.ax if they exist
-        if hasattr(self, 'fig'):
-            del self.fig
-        if hasattr(self, 'ax'):
-            del self.ax
-        self.fig = Figure(dpi=100)#figsize=(5, 4), dpi=100)
-        self.ax = self.fig.add_subplot(111)
-
-        self.ax.plot(wave.data)
-        self.ax.set_title("1D Wave")
-
-        self.ax.set_xlabel("Index")
-        self.ax.set_ylabel("Value")
-
-        canvas = FigureCanvasTkAgg(self.fig, master=root)
-        canvas.draw()
-
-        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
-
-
-    def display_2d_wave_plot(self, wave, root):
-        # clean up any previous widgets in the waveframe
-        for widget in self.waveframe.winfo_children():
-            widget.destroy()
-        # clear previous self.fig and self.ax if they exist
-        if hasattr(self, 'fig'):
-            del self.fig
-        if hasattr(self, 'ax'):
-            del self.ax
-        self.fig = Figure(dpi=100)#figsize=(5, 4), dpi=100)
-        self.ax = self.fig.add_subplot(111)
-
-        self.ax.imshow(wave.data, aspect='auto')
-        self.ax.set_title("2D Wave")
-        
-        canvas = FigureCanvasTkAgg(self.fig, master=root)
-        canvas.draw()
-
-        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
-
-    def display_3d_wave(self, wave, root, slice_index=0):
-        # clean up any previous widgets in the waveframe
-        for widget in self.waveframe.winfo_children():
-            widget.destroy()
-        # clear previous self.fig and self.ax if they exist
-        if hasattr(self, 'fig'):
-            del self.fig
-        if hasattr(self, 'ax'):
-            del self.ax
-        self.fig = Figure(figsize=(5, 4), dpi=100)
-        self.ax = self.fig.add_subplot(111)
-
-        # Display the slice_index of the 3D wave
-        self.ax.imshow(wave.data[slice_index], aspect='auto')
-        self.ax.set_title("3D Wave - Slice 0")
-        
-        canvas = FigureCanvasTkAgg(self.fig, master=root)
-        canvas.draw()
-
-        canvas.get_tk_widget().grid(row=3, column=0, padx=5, pady=5)
-
-    def update_3d_wave_display(self, wave, root, slice_index):
-        # Update the display for a specific slice of the 3D wave
-        if hasattr(self, 'ax'):
-            self.ax.clear()
-            self.ax.imshow(wave.data[slice_index], aspect='auto')
-            self.ax.set_title(f"3D Wave - Slice {slice_index}")
-            self.fig.canvas.draw()
-
-    def display_wdata(self, wdata, frame):
-        # wdata is an N-dimensional array or list of lists
-        if isinstance(wdata, (list, tuple)):
-            ndim = self._sequence_shape(wdata)
-            if len(ndim) == 0:
-                self.display_0d_wave(wdata)
-            elif len(ndim) == 1:
-                self.display_1d_wave(wdata)
-            elif len(ndim) == 2:
-                self.display_2d_wave(wdata)
-            elif len(ndim) == 3:
-                self.display_3d_wave(wdata)
-            else:
-                print('Wave with rank > 3:', wdata)
+        self.ax.set_title('3D Array - Slice {}'.format(slice_index))
+        self.fig.tight_layout()
+        self.canvas.draw()
 
 
 class igor8loader:
@@ -548,6 +511,7 @@ class igor8loader:
         print('Loading pxp file:', wavename)
         return packed.load(wavename)
 
+
 class igor9loader:
     def __init__(self, root):
         self.root = root
@@ -555,6 +519,7 @@ class igor9loader:
     def load_pxp_file(self, wavename):
         print('Loading pxp file:', wavename)
         return packed.load(wavename)
+
 
 class PXPtreeviewer:
     def __init__(self, root, data, on_select=None):
@@ -674,3 +639,12 @@ class TreeBrowser(ttk.Frame):
 
 
 loadingmethods = {'Igor 8': igor8loader, 'Igor 9': igor9loader}
+
+
+if __name__ == '__main__':
+    root = tk.Tk()
+    root.title('PXP File Browser')
+    root.geometry('1200x750')
+    app = maingui(root)
+    app.build_notebooks()
+    root.mainloop()
