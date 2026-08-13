@@ -129,6 +129,10 @@ class maingui:
             self.entry1.insert(0, filename)
 
     def load_pxp_file(self):
+        # before loading a new file, clear the current wave display and tree
+        self.clear_wave_display()
+        self.treeviewer.flush_tree()
+
         wavename = self.entry1.get().strip()
         if not wavename:
             return

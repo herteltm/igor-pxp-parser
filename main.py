@@ -39,7 +39,7 @@ def fix_tcl_tk_windows():
 fix_tcl_tk_windows()
 
 import tkinter as tk
-import lib as lib
+import lib1 as lib
 
 def create_gui():
 
