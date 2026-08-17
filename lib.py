@@ -159,6 +159,7 @@ class maingui:
         self.treeviewer.build_empty_tree()
         self.treeviewer.populate_tree(self.treeviewer.tree, '', data[1]['root'])
         self.show_wave_placeholder('Select a wave to display it here')
+        self.flush_wave_plot()
 
     def clear_wave_display(self):
         self.current_wave_payload = None
@@ -169,6 +170,11 @@ class maingui:
             self.wave_summary_label.configure(text='Wave data will be displayed here')
         if hasattr(self, 'export_button'):
             self.export_button.configure(state='disabled')
+    
+    def flush_wave_plot(self):
+        # update the plot with a whit pixel [[0, 0], [0, 0]] to clear the previous plot
+        if hasattr(self, 'wave_processor'):
+            self.wave_processor.display_wave([[0, 0], [0, 0]])
 
     def _normalize_wave_payload(self, value):
         if hasattr(value, 'tolist'):
